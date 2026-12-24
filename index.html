@@ -265,14 +265,14 @@
   <script>
     const DB_URL = "https://family-a49ef-default-rtdb.asia-southeast1.firebasedatabase.app";
     const DB_PATH = "familyTree";
-    const LOCAL_KEY = "family_sadu_tree_v3";
+    const LOCAL_KEY = "family_sadu_tree_v4";
     const POLL_MS = 12000;
 
     const DEFAULT_DATA = {
       masterPin: "1111",
       familyTitle: "شجرة العائلة",
       subtitle: "أصلٌ واحد وفروعٌ تمتد من الجد المؤسس — كل أسرة تفتح فرعها بمفتاحها الخاص لإدارة أفرادها وأبنائها.",
-      founder: { name: "الجد الكامل", bio: "سجل العائلة وامتداد الفروع والأبناء.", photoUrl: "" },
+      founder: { name: "الجد الكامل", bio: "سجل العائلة وامتداد الفروع والأبناء.", photoUrl: "", birthDate: "", birthPlace: "" },
       updatedAt: 0,
       branches: [
         { id: "b1", name: "فرع العايد", pin: "1111", members: [] },
@@ -306,7 +306,9 @@
       base.founder = {
         name: String(f.name || raw.grandpaName || base.founder.name).trim() || base.founder.name,
         bio: String(f.bio || base.founder.bio).trim(),
-        photoUrl: String(f.photoUrl || "").trim()
+        photoUrl: String(f.photoUrl || "").trim(),
+        birthDate: String(f.birthDate || "").trim(),
+        birthPlace: String(f.birthPlace || "").trim()
       };
       const rawBranches = Array.isArray(raw.branches)
         ? raw.branches
@@ -318,12 +320,16 @@
             id: String(b.id || `b${i + 1}`),
             name: String(b.name || `فرع ${i + 1}`).trim() || `فرع ${i + 1}`,
             pin: String(b.pin || "1111").trim() || "1111",
+            birthDate: String(b.birthDate || "").trim(),
+            birthPlace: String(b.birthPlace || "").trim(),
             members: (Array.isArray(b.members) ? b.members : (b.members ? Object.values(b.members) : []))
               .filter((m) => m && typeof m === "object")
               .map((m) => ({
                 id: String(m.id || makeId("m")),
                 name: String(m.name || "").trim(),
                 note: String(m.note || "").trim(),
+                birthDate: String(m.birthDate || "").trim(),
+                birthPlace: String(m.birthPlace || "").trim(),
                 children: (Array.isArray(m.children) ? m.children : (m.children ? Object.values(m.children) : []))
                   .map((c) => String(c || "").trim()).filter(Boolean)
               }))
@@ -467,7 +473,12 @@
       document.getElementById("treeHeading").textContent = state.familyTitle;
       document.getElementById("treeSubtitle").textContent = state.subtitle;
       document.getElementById("founderName").textContent = state.founder.name;
-      document.getElementById("founderBio").textContent = state.founder.bio || "سجل العائلة وامتداد الفروع.";
+      const founderMeta = [
+        state.founder.birthDate ? `الميلاد: ${state.founder.birthDate}` : "",
+        state.founder.birthPlace ? `المكان: ${state.founder.birthPlace}` : ""
+      ].filter(Boolean).join(" • ");
+      document.getElementById("founderBio").innerHTML =
+        `${esc(state.founder.bio || "سجل العائلة وامتداد الفروع.")}${founderMeta ? `<br><span style="color:var(--forest);font-weight:700">${esc(founderMeta)}</span>` : ""}`;
 
       const chip = document.getElementById("roleChip");
       chip.textContent = isAdmin ? "المدير العام" : (activeUserBranchId ? "صاحب فرع" : "وضع الزائر");
@@ -513,7 +524,7 @@
         top.innerHTML = `
           <div>
             <h3 class="branch-title">${esc(branch.name)}</h3>
-            <div class="branch-sub">${(branch.members || []).length} أفراد${isAdmin ? ` • الرمز: ${esc(branch.pin)}` : ""}</div>
+            <div class="branch-sub">${(branch.members || []).length} أفراد${branch.birthDate ? ` • ${esc(branch.birthDate)}` : ""}${branch.birthPlace ? ` • ${esc(branch.birthPlace)}` : ""}${isAdmin ? ` • الرمز: ${esc(branch.pin)}` : ""}</div>
           </div>
           <span class="lock-badge ${isOpen ? "open" : ""}">${isAdmin ? "إدارة" : (isOpen ? "فرعك مفتوح" : "مقفل برمز")}</span>
         `;
@@ -539,11 +550,17 @@
           if (isAdmin) {
             const renameBtn = document.createElement("button");
             renameBtn.className = "small";
-            renameBtn.textContent = "اسم الفرع";
+            renameBtn.textContent = "بيانات الفرع";
             renameBtn.onclick = async () => {
-              const res = await openModal("تعديل اسم الفرع", [{ key: "name", label: "الاسم الكامل", value: branch.name }]);
+              const res = await openModal("تعديل بيانات الفرع", [
+                { key: "name", label: "الاسم الكامل", value: branch.name },
+                { key: "birthDate", label: "تاريخ الميلاد (اختياري)", value: branch.birthDate || "", placeholder: "مثال: 1350هـ" },
+                { key: "birthPlace", label: "مكان الميلاد (اختياري)", value: branch.birthPlace || "", placeholder: "مثال: حائل" }
+              ]);
               if (!res || !res.name) return;
               branch.name = res.name;
+              branch.birthDate = res.birthDate || "";
+              branch.birthPlace = res.birthPlace || "";
               render(); await pushToFirebase();
             };
             const pinBtn = document.createElement("button");
@@ -573,10 +590,19 @@
           addBtn.onclick = async () => {
             const res = await openModal(`إضافة فرد في ${branch.name}`, [
               { key: "name", label: "الاسم الكامل", placeholder: "مثال: محمد بن عبدالعزيز" },
-              { key: "note", label: "نبذة / لقب (اختياري)" }
+              { key: "note", label: "نبذة / لقب (اختياري)" },
+              { key: "birthDate", label: "تاريخ الميلاد (اختياري)", placeholder: "مثال: 1385هـ" },
+              { key: "birthPlace", label: "مكان الميلاد (اختياري)", placeholder: "مثال: حائل" }
             ]);
             if (!res || !res.name) return;
-            branch.members.push({ id: makeId("m"), name: res.name, note: res.note || "", children: [] });
+            branch.members.push({
+              id: makeId("m"),
+              name: res.name,
+              note: res.note || "",
+              birthDate: res.birthDate || "",
+              birthPlace: res.birthPlace || "",
+              children: []
+            });
             render(); await pushToFirebase();
           };
           bar.appendChild(addBtn);
@@ -596,7 +622,12 @@
 
             const head = document.createElement("div");
             head.className = "member-head";
-            head.innerHTML = `<div><div class="member-name">${esc(m.name)}</div>${m.note ? `<div class="member-note">${esc(m.note)}</div>` : ""}</div>`;
+            const mMeta = [
+              m.note || "",
+              m.birthDate ? `الميلاد: ${m.birthDate}` : "",
+              m.birthPlace ? `المكان: ${m.birthPlace}` : ""
+            ].filter(Boolean).join(" • ");
+            head.innerHTML = `<div><div class="member-name">${esc(m.name)}</div>${mMeta ? `<div class="member-note">${esc(mMeta)}</div>` : ""}</div>`;
 
             if (isOpen) {
               const mActs = document.createElement("div");
@@ -606,10 +637,15 @@
               editM.onclick = async () => {
                 const res = await openModal("تعديل بيانات الفرد", [
                   { key: "name", label: "الاسم", value: m.name },
-                  { key: "note", label: "نبذة / لقب", value: m.note || "" }
+                  { key: "note", label: "نبذة / لقب (اختياري)", value: m.note || "" },
+                  { key: "birthDate", label: "تاريخ الميلاد (اختياري)", value: m.birthDate || "" },
+                  { key: "birthPlace", label: "مكان الميلاد (اختياري)", value: m.birthPlace || "" }
                 ]);
                 if (!res || !res.name) return;
-                branch.members[idx].name = res.name; branch.members[idx].note = res.note || "";
+                branch.members[idx].name = res.name;
+                branch.members[idx].note = res.note || "";
+                branch.members[idx].birthDate = res.birthDate || "";
+                branch.members[idx].birthPlace = res.birthPlace || "";
                 render(); await pushToFirebase();
               };
               const addKid = document.createElement("button");
@@ -688,12 +724,16 @@
       const res = await openModal("بيانات الجد المؤسس", [
         { key: "familyTitle", label: "عنوان الشجرة / اسم العائلة", value: state.familyTitle },
         { key: "name", label: "اسم الجد الكامل", value: state.founder.name },
+        { key: "birthDate", label: "تاريخ الميلاد (اختياري)", value: state.founder.birthDate || "", placeholder: "مثال: 1300هـ" },
+        { key: "birthPlace", label: "مكان الميلاد (اختياري)", value: state.founder.birthPlace || "", placeholder: "مثال: حائل" },
         { key: "bio", label: "نبذة مختصرة", value: state.founder.bio || "", multiline: true },
         { key: "photoUrl", label: "رابط صورة الجد (اختياري)", value: state.founder.photoUrl || "" }
       ]);
       if (!res) return;
       if (res.familyTitle) state.familyTitle = res.familyTitle;
       if (res.name) state.founder.name = res.name;
+      state.founder.birthDate = res.birthDate || "";
+      state.founder.birthPlace = res.birthPlace || "";
       state.founder.bio = res.bio || "";
       state.founder.photoUrl = res.photoUrl || "";
       render(); await pushToFirebase();
@@ -703,10 +743,19 @@
       if (!isAdmin) return;
       const res = await openModal("إضافة فرع جديد", [
         { key: "name", label: "اسم الفرع الكامل" },
-        { key: "pin", label: "الرمز الخاص بالفرع", value: "4444" }
+        { key: "pin", label: "الرمز الخاص بالفرع", value: "4444" },
+        { key: "birthDate", label: "تاريخ الميلاد (اختياري)", placeholder: "مثال: 1350هـ" },
+        { key: "birthPlace", label: "مكان الميلاد (اختياري)", placeholder: "مثال: حائل" }
       ]);
       if (!res || !res.name) return;
-      state.branches.push({ id: makeId("b"), name: res.name, pin: res.pin || "4444", members: [] });
+      state.branches.push({
+        id: makeId("b"),
+        name: res.name,
+        pin: res.pin || "4444",
+        birthDate: res.birthDate || "",
+        birthPlace: res.birthPlace || "",
+        members: []
+      });
       render(); await pushToFirebase();
     };
 
