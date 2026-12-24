@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>الأرشيف العائلي - شجرة العائلة</title>
+  <style>
+    :root { --bg:#0f172a; --card:#1e293b; --text:#f8fafc; --muted:#94a3b8; --accent:#eab308; --border:#334155; }
+    * { box-sizing:border-box; font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif; }
+    body { margin:0; background:var(--bg); color:var(--text); padding:16px; }
+    header { display:flex; flex-wrap:wrap; gap:10px; justify-content:space-between; align-items:center; background:var(--card); padding:14px; border-radius:12px; border:1px solid var(--border); }
+    h1 { margin:0; font-size:1.15rem; color:var(--accent); }
+    .controls { display:flex; flex-wrap:wrap; gap:8px; }
+    button, input { border-radius:8px; border:1px solid var(--border); padding:8px 12px; font-size:0.9rem; }
+    input { background:#0f172a; color:var(--text); }
+    button { background:var(--accent); color:#0f172a; font-weight:700; cursor:pointer; }
+    button.secondary { background:#334155; color:var(--text); }
+    .root-box { margin:16px 0; text-align:center; padding:14px; border-radius:12px; background:var(--card); border:2px solid var(--accent); }
+    .branches { display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:12px; }
+    .branch { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:12px; }
+    .branch-head { display:flex; justify-content:space-between; align-items:center; gap:8px; border-bottom:1px solid var(--border); padding-bottom:8px; margin-bottom:10px; }
+    .member { background:#0f172a; border:1px solid var(--border); border-radius:8px; padding:8px 10px; margin-bottom:8px; }
+    .member-top { display:flex; justify-content:space-between; align-items:center; gap:6px; }
+    .children { margin-top:8px; padding-right:12px; border-right:2px solid var(--accent); }
+    .child-item { font-size:0.88rem; color:#e2e8f0; padding:3px 0; display:flex; justify-content:space-between; }
+    .mini { padding:4px 8px; font-size:0.78rem; }
+    .danger { background:#dc2626; color:#fff; }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>الأرشيف العائلي</h1>
+      <small id="stats" style="color:var(--muted)"></small>
+    </div>
+    <div class="controls">
+      <input id="searchInput" type="search" placeholder="ابحث عن اسم..." oninput="render()" />
+      <button class="secondary" onclick="openAdmin()">إدارة الفروع (مشرف)</button>
+      <button class="secondary" onclick="exportData()">تصدير نسخة</button>
+      <button class="secondary" onclick="document.getElementById('importFile').click()">استيراد نسخة</button>
+      <input id="importFile" type="file" accept=".json" style="display:none" onchange="importData(event)" />
+    </div>
+  </header>
+
+  <section class="root-box">
+    <div style="color:var(--muted);font-size:0.85rem">الجد الكامل</div>
+    <div id="grandpaName" style="font-size:1.35rem;font-weight:800;margin-top:4px"></div>
+  </section>
+
+  <main id="branchesContainer" class="branches"></main>
+
+  <script>
+    const STORAGE_KEY = "family_archive_v1";
+    const ADMIN_PIN = "1234";
+
+    const defaultData = {
+      grandpa: "الجد الكامل للعائلة",
+      branches: [
+        {
+          id: "b1", name: "فرع العايد", pin: "1111",
+          members: [
+            { id: "m1", name: "عبدالعزيز العايد", children: ["محمد", "سلطان"] }
+          ]
+        },
+        { id: "b2", name: "فرع 2", pin: "2222", members: [] },
+        { id: "b3", name: "فرع 3", pin: "3333", members: [] }
+      ]
+    };
+
+    let db = loadData();
+    let unlockedBranches = new Set();
+
+    function loadData() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        return raw ? JSON.parse(raw) : structuredClone(defaultData);
+      } catch {
+        return structuredClone(defaultData);
+      }
+    }
+
+    function saveData() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
+      render();
+    }
+
+    function unlockBranch(branch) {
+      if (unlockedBranches.has(branch.id)) return true;
+      const pin = prompt(`أدخل مفتاح فرع (${branch.name}):`);
+      if (pin === branch.pin || pin === ADMIN_PIN) {
+        unlockedBranches.add(branch.id);
+        render();
+        return true;
+      }
+      alert("المفتاح غير صحيح.");
+      return false;
+    }
+
+    function addMember(branchId) {
+      const branch = db.branches.find(b => b.id === branchId);
+      if (!branch || !unlockBranch(branch)) return;
+      const name = prompt("اسم الابن / الفرد:");
+      if (!name || !name.trim()) return;
+      branch.members.push({ id: "m_" + Date.now(), name: name.trim(), children: [] });
+      saveData();
+    }
+
+    function addChild(branchId, memberId) {
+      const branch = db.branches.find(b => b.id === branchId);
+      if (!branch || !unlockBranch(branch)) return;
+      const member = branch.members.find(m => m.id === memberId);
+      if (!member) return;
+      const childName = prompt(`إضافة ابن لـ (${member.name}):`);
+      if (!childName || !childName.trim()) return;
+      member.children.push(childName.trim());
+      saveData();
+    }
+
+    function removeChild(branchId, memberId, idx) {
+      const branch = db.branches.find(b => b.id === branchId);
+      if (!branch || !unlockBranch(branch)) return;
+      const member = branch.members.find(m => m.id === memberId);
+      if (!member) return;
+      member.children.splice(idx, 1);
+      saveData();
+    }
+
+    function openAdmin() {
+      const pin = prompt("أدخل مفتاح المشرف العام:");
+      if (pin !== ADMIN_PIN) return alert("مفتاح المشرف غير صحيح.");
+      const action = prompt("اكتب: 1 لتغيير اسم الجد، 2 لإضافة فرع جديد");
+      if (action === "1") {
+        const g = prompt("اسم الجد الكامل:", db.grandpa);
+        if (g && g.trim()) { db.grandpa = g.trim(); saveData(); }
+      } else if (action === "2") {
+        const name = prompt("اسم الفرع الجديد:");
+        const pinNew = prompt("مفتاح خاص للفرع (مثال 4444):");
+        if (name && pinNew) {
+          db.branches.push({ id: "b_" + Date.now(), name: name.trim(), pin: pinNew.trim(), members: [] });
+          saveData();
+        }
+      }
+    }
+
+    function exportData() {
+      const blob = new Blob([JSON.stringify(db, null, 2)], { type: "application/json" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "family-tree-backup.json";
+      a.click();
+    }
+
+    function importData(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(reader.result);
+          if (parsed && Array.isArray(parsed.branches)) {
+            db = parsed;
+            saveData();
+            alert("تم استيراد النسخة بنجاح.");
+          }
+        } catch { alert("ملف غير صالح."); }
+      };
+      reader.readAsText(file);
+    }
+
+    function render() {
+      const q = (document.getElementById("searchInput").value || "").trim().toLowerCase();
+      document.getElementById("grandpaName").textContent = db.grandpa;
+
+      let membersCount = 0, childrenCount = 0;
+      const container = document.getElementById("branchesContainer");
+      container.innerHTML = "";
+
+      db.branches.forEach(branch => {
+        membersCount += branch.members.length;
+        const unlocked = unlockedBranches.has(branch.id);
+
+        const card = document.createElement("div");
+        card.className = "branch";
+
+        const head = document.createElement("div");
+        head.className = "branch-head";
+        head.innerHTML = `<strong>${branch.name}</strong>`;
+        const btns = document.createElement("div");
+        const unlockBtn = document.createElement("button");
+        unlockBtn.className = "mini secondary";
+        unlockBtn.textContent = unlocked ? "مفتوح" : "فتح بمفتاح";
+        unlockBtn.onclick = () => unlockBranch(branch);
+
+        const addBtn = document.createElement("button");
+        addBtn.className = "mini";
+        addBtn.textContent = "+ فرد";
+        addBtn.onclick = () => addMember(branch.id);
+
+        btns.append(unlockBtn, " ", addBtn);
+        head.appendChild(btns);
+        card.appendChild(head);
+
+        branch.members.forEach(m => {
+          childrenCount += m.children.length;
+          const matchMember = !q || m.name.toLowerCase().includes(q) || m.children.some(c => c.toLowerCase().includes(q));
+          if (!matchMember) return;
+
+          const mDiv = document.createElement("div");
+          mDiv.className = "member";
+          mDiv.innerHTML = `
+            <div class="member-top">
+              <span><strong>${m.name}</strong></span>
+              <button class="mini secondary" onclick="addChild('${branch.id}','${m.id}')">+ أبناؤه</button>
+            </div>
+          `;
+
+          if (m.children.length) {
+            const chBox = document.createElement("div");
+            chBox.className = "children";
+            m.children.forEach((c, idx) => {
+              const row = document.createElement("div");
+              row.className = "child-item";
+              row.innerHTML = `<span>• ${c}</span>`;
+              if (unlocked) {
+                const del = document.createElement("button");
+                del.className = "mini danger";
+                del.textContent = "حذف";
+                del.onclick = () => removeChild(branch.id, m.id, idx);
+                row.appendChild(del);
+              }
+              chBox.appendChild(row);
+            });
+            mDiv.appendChild(chBox);
+          }
+          card.appendChild(mDiv);
+        });
+
+        container.appendChild(card);
+      });
+
+      document.getElementById("stats").textContent =
+        `الفروع: ${db.branches.length} | الأفراد: ${membersCount} | الأحفاد: ${childrenCount}`;
+    }
+
+    render();
+  </script>
+</body>
+</html>
