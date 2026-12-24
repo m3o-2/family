@@ -1,0 +1,753 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>شجرة العائلة التفاعلية</title>
+  <style>
+    :root {
+      --bg: #f3efe4;
+      --paper: #fbf9f2;
+      --paper-2: #f1ecde;
+      --forest: #194b36;
+      --forest-2: #113526;
+      --gold: #c69d46;
+      --gold-soft: #e6d5a7;
+      --ink: #1e2822;
+      --muted: #5c6b61;
+      --line: #d8ccb0;
+      --danger: #a83232;
+      --ok: #1f7a52;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, "Segoe UI", Tahoma, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      min-height: 100vh;
+      padding-bottom: 64px;
+    }
+    .topbar {
+      background: linear-gradient(90deg, var(--forest-2), var(--forest));
+      color: #fbf7ec;
+      padding: 12px 16px;
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      border-bottom: 3px solid var(--gold);
+      box-shadow: 0 4px 16px rgba(17, 53, 38, 0.22);
+    }
+    .topbar-inner {
+      max-width: 980px;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 1.08rem; }
+    .brand-icon {
+      width: 34px; height: 34px; border-radius: 50%;
+      background: rgba(198, 157, 70, 0.2); border: 1.5px solid var(--gold);
+      display: grid; place-items: center;
+    }
+    .top-actions { display: flex; gap: 7px; flex-wrap: wrap; align-items: center; }
+    .role-chip {
+      font-size: 0.78rem; font-weight: 800; padding: 4px 10px; border-radius: 999px;
+      border: 1px solid var(--gold); background: rgba(198, 157, 70, 0.16); color: #fff4cf;
+    }
+    .role-chip.admin { background: var(--gold); color: #16201a; }
+
+    .sadu-strip {
+      height: 18px;
+      background: repeating-linear-gradient(90deg, var(--forest) 0 18px, var(--gold) 18px 22px, var(--paper-2) 22px 36px, var(--gold) 36px 40px);
+      border-bottom: 1px solid var(--line);
+      position: relative;
+    }
+    .sadu-strip::after {
+      content: ""; position: absolute; inset: 0;
+      background: repeating-linear-gradient(45deg, transparent 0 8px, rgba(25, 75, 54, 0.22) 8px 10px);
+    }
+
+    .wrap { max-width: 980px; margin: 0 auto; padding: 18px 14px 0; }
+    .hero {
+      background: var(--paper); border: 1px solid var(--line); border-radius: 20px;
+      padding: 24px 18px 20px; text-align: center; box-shadow: 0 8px 24px rgba(30, 40, 34, 0.06);
+    }
+    .crown-dots { display: inline-flex; gap: 6px; margin-bottom: 6px; }
+    .crown-dots span {
+      width: 0; height: 0; border-left: 7px solid transparent; border-right: 7px solid transparent;
+      border-bottom: 12px solid var(--gold);
+    }
+    .hero h1 { margin: 0; font-size: 1.75rem; color: var(--forest); font-weight: 900; }
+    .hero-sub { margin: 8px auto 0; max-width: 620px; color: var(--muted); font-size: 0.96rem; line-height: 1.65; }
+    .meta-pills { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+    .pill {
+      background: var(--paper-2); border: 1px solid var(--gold-soft); color: var(--forest);
+      padding: 5px 12px; border-radius: 999px; font-size: 0.85rem; font-weight: 700;
+    }
+
+    .toolbar {
+      background: var(--paper); border: 1px solid var(--line); border-radius: 16px;
+      padding: 12px; margin-top: 14px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+    }
+    .toolbar input {
+      flex: 1; min-width: 210px; border: 1px solid var(--line); background: #fff;
+      color: var(--ink); border-radius: 11px; padding: 10px 13px; font-family: inherit; font-size: 0.94rem;
+    }
+    button {
+      border: 1px solid var(--line); background: var(--paper-2); color: var(--ink);
+      border-radius: 11px; padding: 9px 13px; font-family: inherit; font-weight: 700;
+      font-size: 0.88rem; cursor: pointer;
+    }
+    button:hover { background: #e8e0ca; }
+    button.forest { background: var(--forest); color: #fbf7ec; border-color: var(--forest-2); }
+    button.gold { background: var(--gold); color: #19221c; border-color: #b18832; }
+    button.danger { background: var(--danger); color: #fff; border-color: transparent; }
+    button.small { padding: 6px 10px; font-size: 0.8rem; border-radius: 9px; }
+
+    .status-strip {
+      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap;
+      gap: 8px; margin: 10px 4px 14px; font-size: 0.86rem; color: var(--muted);
+    }
+    .dot-status { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; }
+    .dot-status::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: #9aa69e; }
+    .dot-status.live::before { background: var(--ok); }
+    .dot-status.warn::before { background: var(--gold); }
+
+    .founder-wrap { display: flex; justify-content: center; margin: 8px 0 22px; }
+    .founder-card {
+      width: 100%; max-width: 390px; background: var(--paper); border: 2px solid var(--gold);
+      border-radius: 20px; overflow: hidden; text-align: center; box-shadow: 0 12px 28px rgba(25, 75, 54, 0.12);
+    }
+    .founder-ribbon { background: var(--forest); color: #fbf7ec; padding: 7px 14px; font-size: 0.85rem; font-weight: 800; }
+    .founder-body { padding: 18px 16px; }
+    .avatar {
+      width: 84px; height: 84px; margin: 0 auto 10px; border-radius: 50%;
+      background: var(--paper-2); border: 2px solid var(--gold); display: grid; place-items: center;
+      font-size: 2rem; color: var(--forest); overflow: hidden;
+    }
+    .avatar img { width: 100%; height: 100%; object-fit: cover; }
+    .founder-name { font-size: 1.35rem; font-weight: 900; color: var(--forest); margin: 0; }
+    .founder-bio { color: var(--muted); font-size: 0.9rem; margin: 6px 0 12px; line-height: 1.55; }
+
+    .branches-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 14px; }
+    .branch-card {
+      background: var(--paper); border: 1px solid var(--line); border-top: 4px solid var(--forest);
+      border-radius: 18px; padding: 15px; box-shadow: 0 6px 18px rgba(30, 40, 34, 0.05);
+      display: flex; flex-direction: column; gap: 10px;
+    }
+    .branch-top {
+      display: flex; justify-content: space-between; align-items: flex-start; gap: 8px;
+      border-bottom: 1px dashed var(--line); padding-bottom: 10px;
+    }
+    .branch-title { font-size: 1.12rem; font-weight: 900; color: var(--forest); margin: 0; }
+    .branch-sub { font-size: 0.8rem; color: var(--muted); margin-top: 3px; }
+    .lock-badge {
+      font-size: 0.76rem; font-weight: 800; padding: 3px 9px; border-radius: 999px;
+      border: 1px solid var(--line); background: var(--paper-2); color: var(--muted); white-space: nowrap;
+    }
+    .lock-badge.open { background: rgba(31, 122, 82, 0.12); color: var(--ok); border-color: rgba(31, 122, 82, 0.35); }
+
+    .member-box { background: #fffdf8; border: 1px solid var(--line); border-radius: 13px; padding: 10px 12px; }
+    .member-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .member-name { font-weight: 800; color: var(--ink); }
+    .member-note { font-size: 0.8rem; color: var(--muted); margin-top: 2px; }
+    .kids {
+      margin-top: 8px; padding-right: 12px; border-right: 2px solid var(--gold);
+      display: flex; flex-direction: column; gap: 5px;
+    }
+    .kid-row {
+      display: flex; justify-content: space-between; align-items: center; gap: 6px;
+      font-size: 0.88rem; background: var(--paper-2); padding: 5px 9px; border-radius: 8px;
+    }
+    .empty { text-align: center; color: var(--muted); font-size: 0.88rem; padding: 14px 8px; background: var(--paper-2); border-radius: 12px; }
+    .actions-row { display: flex; gap: 5px; flex-wrap: wrap; }
+
+    .footer-note {
+      margin-top: 26px; background: var(--forest-2); color: #e8e2d2; border-radius: 16px;
+      padding: 14px 16px; text-align: center; font-size: 0.86rem; border-top: 3px solid var(--gold);
+    }
+
+    .backdrop {
+      position: fixed; inset: 0; background: rgba(15, 25, 20, 0.58); display: none;
+      align-items: center; justify-content: center; padding: 16px; z-index: 60;
+    }
+    .backdrop.show { display: flex; }
+    .modal {
+      width: 100%; max-width: 440px; background: var(--paper); border: 2px solid var(--gold);
+      border-radius: 18px; padding: 18px; box-shadow: 0 20px 45px rgba(0, 0, 0, 0.28);
+    }
+    .modal h3 { margin: 0 0 12px; color: var(--forest); }
+    .field { margin-bottom: 10px; }
+    .field label { display: block; font-size: 0.84rem; font-weight: 700; margin-bottom: 4px; color: var(--forest); }
+    .field input, .field textarea {
+      width: 100%; border: 1px solid var(--line); background: #fff; color: var(--ink);
+      border-radius: 10px; padding: 9px 11px; font-family: inherit; font-size: 0.92rem;
+    }
+    .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <span class="brand-icon">🌳</span>
+        <span id="topFamilyTitle">شجرة العائلة</span>
+        <span class="role-chip" id="roleChip">وضع الزائر</span>
+      </div>
+      <div class="top-actions">
+        <button class="gold small" id="adminToggleBtn">دخول الإدارة</button>
+        <button class="small" id="syncBtn">مزامنة</button>
+        <button class="small" id="exportBtn" style="display:none">تصدير</button>
+        <button class="small" id="importBtn" style="display:none">استيراد</button>
+        <input type="file" id="importFile" accept="application/json" style="display:none" />
+      </div>
+    </div>
+  </header>
+  <div class="sadu-strip" aria-hidden="true"></div>
+
+  <div class="wrap">
+    <section class="hero">
+      <div class="crown-dots" aria-hidden="true"><span></span><span></span><span></span></div>
+      <h1 id="treeHeading">شجرة العائلة</h1>
+      <p class="hero-sub" id="treeSubtitle">
+        أصلٌ واحد وفروعٌ تمتد من الجد المؤسس — كل أسرة تفتح فرعها بمفتاحها الخاص لإدارة أفرادها وأبنائها.
+      </p>
+      <div class="meta-pills" id="statsPills"></div>
+    </section>
+
+    <section class="toolbar">
+      <input type="search" id="searchInput" placeholder="ابحث عن فرع، فرد، أو ابن..." />
+      <button class="forest" id="addBranchBtn" style="display:none">+ إضافة فرع</button>
+      <button id="masterPinBtn" style="display:none">تغيير رمز الإدارة</button>
+    </section>
+
+    <div class="status-strip">
+      <span class="dot-status" id="statusText">جاري الاتصال بقاعدة البيانات...</span>
+      <span id="lastSyncText"></span>
+    </div>
+
+    <section class="founder-wrap">
+      <article class="founder-card">
+        <div class="founder-ribbon">الجد المؤسس</div>
+        <div class="founder-body">
+          <div class="avatar" id="founderAvatar">👳‍♂️</div>
+          <h2 class="founder-name" id="founderName">الجد الكامل</h2>
+          <p class="founder-bio" id="founderBio">سجل العائلة وامتداد الفروع والأبناء.</p>
+          <div class="actions-row" style="justify-content:center">
+            <button class="forest small" id="editFounderBtn" style="display:none">تعديل بيانات الجد</button>
+          </div>
+        </div>
+      </article>
+    </section>
+
+    <main class="branches-grid" id="branchesGrid"></main>
+
+    <footer class="footer-note">
+      الأرشيف العائلي التفاعلي — صلاحيات الإدارة الكاملة للمالك، وصلاحية الفرع الواحد لأصحاب المفتاح
+    </footer>
+  </div>
+
+  <div class="backdrop" id="modalBackdrop">
+    <div class="modal" role="dialog" aria-modal="true">
+      <h3 id="modalTitle">نافذة التعديل</h3>
+      <div id="modalFields"></div>
+      <div class="modal-actions">
+        <button id="modalCancel">إلغاء</button>
+        <button class="forest" id="modalSave">تأكيد</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const DB_URL = "https://family-a49ef-default-rtdb.asia-southeast1.firebasedatabase.app";
+    const DB_PATH = "familyTree";
+    const LOCAL_KEY = "family_sadu_tree_v3";
+    const POLL_MS = 12000;
+
+    const DEFAULT_DATA = {
+      masterPin: "1111",
+      familyTitle: "شجرة العائلة",
+      subtitle: "أصلٌ واحد وفروعٌ تمتد من الجد المؤسس — كل أسرة تفتح فرعها بمفتاحها الخاص لإدارة أفرادها وأبنائها.",
+      founder: { name: "الجد الكامل", bio: "سجل العائلة وامتداد الفروع والأبناء.", photoUrl: "" },
+      updatedAt: 0,
+      branches: [
+        { id: "b1", name: "فرع العايد", pin: "1111", members: [] },
+        { id: "b2", name: "فرع 2", pin: "2222", members: [] },
+        { id: "b3", name: "فرع 3", pin: "3333", members: [] }
+      ]
+    };
+
+    let state = loadLocal();
+    let isAdmin = false;
+    let activeUserBranchId = null;
+    let isSaving = false;
+    let pendingSave = false;
+    let modalResolver = null;
+
+    function cloneDefault() { return JSON.parse(JSON.stringify(DEFAULT_DATA)); }
+    function makeId(prefix = "id") {
+      return (typeof crypto !== "undefined" && crypto.randomUUID)
+        ? `${prefix}_${crypto.randomUUID()}`
+        : `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+    }
+
+    function normalizeState(raw) {
+      const base = cloneDefault();
+      if (!raw || typeof raw !== "object") return base;
+      base.masterPin = String(raw.masterPin || base.masterPin).trim() || base.masterPin;
+      base.familyTitle = String(raw.familyTitle || base.familyTitle).trim() || base.familyTitle;
+      base.subtitle = String(raw.subtitle || base.subtitle).trim() || base.subtitle;
+      base.updatedAt = Number(raw.updatedAt) || 0;
+      const f = raw.founder && typeof raw.founder === "object" ? raw.founder : {};
+      base.founder = {
+        name: String(f.name || raw.grandpaName || base.founder.name).trim() || base.founder.name,
+        bio: String(f.bio || base.founder.bio).trim(),
+        photoUrl: String(f.photoUrl || "").trim()
+      };
+      const rawBranches = Array.isArray(raw.branches)
+        ? raw.branches
+        : (raw.branches && typeof raw.branches === "object" ? Object.values(raw.branches) : []);
+      if (rawBranches.length) {
+        base.branches = rawBranches
+          .filter((b) => b && typeof b === "object")
+          .map((b, i) => ({
+            id: String(b.id || `b${i + 1}`),
+            name: String(b.name || `فرع ${i + 1}`).trim() || `فرع ${i + 1}`,
+            pin: String(b.pin || "1111").trim() || "1111",
+            members: (Array.isArray(b.members) ? b.members : (b.members ? Object.values(b.members) : []))
+              .filter((m) => m && typeof m === "object")
+              .map((m) => ({
+                id: String(m.id || makeId("m")),
+                name: String(m.name || "").trim(),
+                note: String(m.note || "").trim(),
+                children: (Array.isArray(m.children) ? m.children : (m.children ? Object.values(m.children) : []))
+                  .map((c) => String(c || "").trim()).filter(Boolean)
+              }))
+              .filter((m) => m.name)
+          }));
+      }
+      return base;
+    }
+
+    function loadLocal() {
+      try {
+        const raw = localStorage.getItem(LOCAL_KEY);
+        return raw ? normalizeState(JSON.parse(raw)) : cloneDefault();
+      } catch { return cloneDefault(); }
+    }
+    function saveLocal() { localStorage.setItem(LOCAL_KEY, JSON.stringify(state)); }
+
+    function setStatus(msg, mode = "") {
+      const el = document.getElementById("statusText");
+      el.textContent = msg;
+      el.className = `dot-status ${mode}`.trim();
+    }
+    function touchSyncTime() {
+      const now = new Date();
+      document.getElementById("lastSyncText").textContent =
+        `آخر مزامنة: ${now.toLocaleTimeString("ar-SA", { hour: "2-digit", minute: "2-digit", second: "2-digit" })}`;
+    }
+
+    async function fetchFromFirebase(silent = false) {
+      if (isSaving) return;
+      if (!silent) setStatus("جاري المزامنة مع Firebase...", "warn");
+      try {
+        const res = await fetch(`${DB_URL}/${DB_PATH}.json`, { cache: "no-store" });
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        const data = await res.json();
+        if (data && typeof data === "object") {
+          const remote = normalizeState(data);
+          if (remote.updatedAt >= state.updatedAt || !state.updatedAt) {
+            state = remote;
+            saveLocal();
+          }
+          setStatus("متصل ومزامن مع Firebase", "live");
+          touchSyncTime();
+        } else {
+          await pushToFirebase(true);
+        }
+      } catch {
+        setStatus("تعذر الاتصال السحابي — العرض محلياً", "warn");
+      }
+      render();
+    }
+
+    async function pushToFirebase(isInit = false) {
+      state.updatedAt = Date.now();
+      saveLocal();
+      if (isSaving) { pendingSave = true; return; }
+      isSaving = true;
+      setStatus("جاري الحفظ في Firebase...", "warn");
+      try {
+        const res = await fetch(`${DB_URL}/${DB_PATH}.json`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(state)
+        });
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        setStatus(isInit ? "تمت تهيئة الشجرة في Firebase" : "تم الحفظ والمزامنة مع Firebase", "live");
+        touchSyncTime();
+      } catch {
+        setStatus("تم الحفظ محلياً فقط (تحقق من الاتصال)", "warn");
+      } finally {
+        isSaving = false;
+        if (pendingSave) { pendingSave = false; await pushToFirebase(false); }
+      }
+    }
+
+    function openModal(title, fields) {
+      return new Promise((resolve) => {
+        modalResolver = resolve;
+        document.getElementById("modalTitle").textContent = title;
+        const box = document.getElementById("modalFields");
+        box.innerHTML = "";
+        fields.forEach((f) => {
+          const wrap = document.createElement("div");
+          wrap.className = "field";
+          const label = document.createElement("label");
+          label.textContent = f.label;
+          const input = f.multiline ? document.createElement("textarea") : document.createElement("input");
+          input.type = f.type || "text";
+          input.value = f.value || "";
+          input.placeholder = f.placeholder || "";
+          input.dataset.key = f.key;
+          if (f.multiline) input.rows = 3;
+          wrap.append(label, input);
+          box.appendChild(wrap);
+        });
+        document.getElementById("modalBackdrop").classList.add("show");
+        const first = box.querySelector("input, textarea");
+        if (first) first.focus();
+      });
+    }
+    function closeModal(result) {
+      document.getElementById("modalBackdrop").classList.remove("show");
+      if (modalResolver) { const r = modalResolver; modalResolver = null; r(result); }
+    }
+    document.getElementById("modalCancel").onclick = () => closeModal(null);
+    document.getElementById("modalBackdrop").onclick = (e) => { if (e.target.id === "modalBackdrop") closeModal(null); };
+    document.getElementById("modalSave").onclick = () => {
+      const out = {};
+      document.querySelectorAll("#modalFields [data-key]").forEach((el) => { out[el.dataset.key] = el.value.trim(); });
+      closeModal(out);
+    };
+
+    function canManageBranch(branchId) {
+      return isAdmin || activeUserBranchId === branchId;
+    }
+
+    async function unlockSingleBranch(branch) {
+      const res = await openModal(`فتح فرع ${branch.name}`, [
+        { key: "pin", label: "أدخل الرمز الخاص بهذا الفرع فقط", type: "password", placeholder: "الرمز الخاص بالفرع" }
+      ]);
+      if (!res) return false;
+      if (res.pin === branch.pin) {
+        activeUserBranchId = branch.id;
+        setStatus(`تم فتح فرعك: ${branch.name} (صلاحية هذا الفرع فقط)`, "live");
+        render();
+        return true;
+      }
+      alert("الرمز غير صحيح لهذا الفرع.");
+      return false;
+    }
+
+    function esc(s) {
+      return String(s || "")
+        .replaceAll("&", "&amp;").replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;").replaceAll('"', "&quot;");
+    }
+
+    function render() {
+      document.title = state.familyTitle;
+      document.getElementById("topFamilyTitle").textContent = state.familyTitle;
+      document.getElementById("treeHeading").textContent = state.familyTitle;
+      document.getElementById("treeSubtitle").textContent = state.subtitle;
+      document.getElementById("founderName").textContent = state.founder.name;
+      document.getElementById("founderBio").textContent = state.founder.bio || "سجل العائلة وامتداد الفروع.";
+
+      const chip = document.getElementById("roleChip");
+      chip.textContent = isAdmin ? "المدير العام" : (activeUserBranchId ? "صاحب فرع" : "وضع الزائر");
+      chip.className = `role-chip ${isAdmin ? "admin" : ""}`.trim();
+      document.getElementById("adminToggleBtn").textContent = isAdmin ? "خروج الإدارة" : "دخول الإدارة";
+
+      ["addBranchBtn", "masterPinBtn", "editFounderBtn", "exportBtn", "importBtn"].forEach((id) => {
+        document.getElementById(id).style.display = isAdmin ? "" : "none";
+      });
+
+      const avatar = document.getElementById("founderAvatar");
+      avatar.innerHTML = state.founder.photoUrl
+        ? `<img src="${esc(state.founder.photoUrl)}" alt="${esc(state.founder.name)}" />`
+        : "👳‍♂️";
+
+      let membersCount = 0, kidsCount = 0;
+      state.branches.forEach((b) => (b.members || []).forEach((m) => { membersCount++; kidsCount += (m.children || []).length; }));
+      document.getElementById("statsPills").innerHTML = `
+        <span class="pill">الجد: ${esc(state.founder.name)}</span>
+        <span class="pill">${state.branches.length} فروع</span>
+        <span class="pill">${membersCount} أفراد</span>
+        <span class="pill">${kidsCount} أحفاد</span>
+      `;
+
+      const q = document.getElementById("searchInput").value.trim().toLowerCase();
+      const grid = document.getElementById("branchesGrid");
+      grid.innerHTML = "";
+
+      state.branches.forEach((branch) => {
+        const isOpen = canManageBranch(branch.id);
+        const branchHit = !q || branch.name.toLowerCase().includes(q);
+        const members = (branch.members || []).filter((m) => {
+          if (!q || branchHit) return true;
+          return m.name.toLowerCase().includes(q) || (m.children || []).some((c) => c.toLowerCase().includes(q));
+        });
+        if (q && !branchHit && !members.length) return;
+
+        const card = document.createElement("article");
+        card.className = "branch-card";
+
+        const top = document.createElement("div");
+        top.className = "branch-top";
+        top.innerHTML = `
+          <div>
+            <h3 class="branch-title">${esc(branch.name)}</h3>
+            <div class="branch-sub">${(branch.members || []).length} أفراد${isAdmin ? ` • الرمز: ${esc(branch.pin)}` : ""}</div>
+          </div>
+          <span class="lock-badge ${isOpen ? "open" : ""}">${isAdmin ? "إدارة" : (isOpen ? "فرعك مفتوح" : "مقفل برمز")}</span>
+        `;
+        card.appendChild(top);
+
+        const bar = document.createElement("div");
+        bar.className = "actions-row";
+
+        if (!isOpen) {
+          const unlockBtn = document.createElement("button");
+          unlockBtn.className = "small";
+          unlockBtn.textContent = "دخول الفرع برمز";
+          unlockBtn.onclick = () => unlockSingleBranch(branch);
+          bar.appendChild(unlockBtn);
+        } else {
+          if (!isAdmin && activeUserBranchId === branch.id) {
+            const lockBtn = document.createElement("button");
+            lockBtn.className = "small";
+            lockBtn.textContent = "خروج من الفرع";
+            lockBtn.onclick = () => { activeUserBranchId = null; render(); };
+            bar.appendChild(lockBtn);
+          }
+          if (isAdmin) {
+            const renameBtn = document.createElement("button");
+            renameBtn.className = "small";
+            renameBtn.textContent = "اسم الفرع";
+            renameBtn.onclick = async () => {
+              const res = await openModal("تعديل اسم الفرع", [{ key: "name", label: "الاسم الكامل", value: branch.name }]);
+              if (!res || !res.name) return;
+              branch.name = res.name;
+              render(); await pushToFirebase();
+            };
+            const pinBtn = document.createElement("button");
+            pinBtn.className = "small";
+            pinBtn.textContent = "تغيير رمز الفرع";
+            pinBtn.onclick = async () => {
+              const res = await openModal("تغيير رمز الفرع", [{ key: "pin", label: "الرمز الجديد", value: branch.pin }]);
+              if (!res || !res.pin) return;
+              branch.pin = res.pin;
+              render(); await pushToFirebase();
+            };
+            const delBtn = document.createElement("button");
+            delBtn.className = "small danger";
+            delBtn.textContent = "حذف الفرع";
+            delBtn.onclick = async () => {
+              if (state.branches.length <= 1) return alert("يجب بقاء فرع واحد على الأقل.");
+              if (!confirm(`حذف ${branch.name}؟`)) return;
+              state.branches = state.branches.filter((b) => b.id !== branch.id);
+              if (activeUserBranchId === branch.id) activeUserBranchId = null;
+              render(); await pushToFirebase();
+            };
+            bar.append(renameBtn, pinBtn, delBtn);
+          }
+          const addBtn = document.createElement("button");
+          addBtn.className = "small forest";
+          addBtn.textContent = "+ فرد";
+          addBtn.onclick = async () => {
+            const res = await openModal(`إضافة فرد في ${branch.name}`, [
+              { key: "name", label: "الاسم الكامل", placeholder: "مثال: محمد بن عبدالعزيز" },
+              { key: "note", label: "نبذة / لقب (اختياري)" }
+            ]);
+            if (!res || !res.name) return;
+            branch.members.push({ id: makeId("m"), name: res.name, note: res.note || "", children: [] });
+            render(); await pushToFirebase();
+          };
+          bar.appendChild(addBtn);
+        }
+        card.appendChild(bar);
+
+        if (!members.length) {
+          const empty = document.createElement("div");
+          empty.className = "empty";
+          empty.textContent = "لا يوجد أفراد مسجلون في هذا الفرع بعد.";
+          card.appendChild(empty);
+        } else {
+          members.forEach((m) => {
+            const idx = branch.members.indexOf(m);
+            const box = document.createElement("div");
+            box.className = "member-box";
+
+            const head = document.createElement("div");
+            head.className = "member-head";
+            head.innerHTML = `<div><div class="member-name">${esc(m.name)}</div>${m.note ? `<div class="member-note">${esc(m.note)}</div>` : ""}</div>`;
+
+            if (isOpen) {
+              const mActs = document.createElement("div");
+              mActs.className = "actions-row";
+              const editM = document.createElement("button");
+              editM.className = "small"; editM.textContent = "تعديل";
+              editM.onclick = async () => {
+                const res = await openModal("تعديل بيانات الفرد", [
+                  { key: "name", label: "الاسم", value: m.name },
+                  { key: "note", label: "نبذة / لقب", value: m.note || "" }
+                ]);
+                if (!res || !res.name) return;
+                branch.members[idx].name = res.name; branch.members[idx].note = res.note || "";
+                render(); await pushToFirebase();
+              };
+              const addKid = document.createElement("button");
+              addKid.className = "small"; addKid.textContent = "+ ابن";
+              addKid.onclick = async () => {
+                const res = await openModal(`إضافة ابن لـ ${m.name}`, [{ key: "kid", label: "اسم الابن" }]);
+                if (!res || !res.kid) return;
+                branch.members[idx].children.push(res.kid);
+                render(); await pushToFirebase();
+              };
+              const delM = document.createElement("button");
+              delM.className = "small danger"; delM.textContent = "حذف";
+              delM.onclick = async () => {
+                if (!confirm(`حذف ${m.name}؟`)) return;
+                branch.members.splice(idx, 1);
+                render(); await pushToFirebase();
+              };
+              mActs.append(editM, addKid, delM);
+              head.appendChild(mActs);
+            }
+            box.appendChild(head);
+
+            if (m.children && m.children.length) {
+              const kidsWrap = document.createElement("div");
+              kidsWrap.className = "kids";
+              m.children.forEach((kid, cIdx) => {
+                const row = document.createElement("div");
+                row.className = "kid-row";
+                row.innerHTML = `<span>• ${esc(kid)}</span>`;
+                if (isOpen) {
+                  const kActs = document.createElement("div");
+                  kActs.className = "actions-row";
+                  const editK = document.createElement("button");
+                  editK.className = "small"; editK.textContent = "تعديل";
+                  editK.onclick = async () => {
+                    const res = await openModal("تعديل اسم الابن", [{ key: "kid", label: "الاسم", value: kid }]);
+                    if (!res || !res.kid) return;
+                    branch.members[idx].children[cIdx] = res.kid;
+                    render(); await pushToFirebase();
+                  };
+                  const delK = document.createElement("button");
+                  delK.className = "small danger"; delK.textContent = "حذف";
+                  delK.onclick = async () => {
+                    branch.members[idx].children.splice(cIdx, 1);
+                    render(); await pushToFirebase();
+                  };
+                  kActs.append(editK, delK);
+                  row.appendChild(kActs);
+                }
+                kidsWrap.appendChild(row);
+              });
+              box.appendChild(kidsWrap);
+            }
+            card.appendChild(box);
+          });
+        }
+        grid.appendChild(card);
+      });
+    }
+
+    document.getElementById("adminToggleBtn").onclick = async () => {
+      if (isAdmin) { isAdmin = false; render(); return; }
+      const res = await openModal("دخول الإدارة العامة", [{ key: "pin", label: "أدخل رمز الإدارة", type: "password" }]);
+      if (!res) return;
+      if (res.pin === state.masterPin) {
+        isAdmin = true; activeUserBranchId = null;
+        setStatus("تم تفعيل صلاحيات المدير العام", "live");
+        render();
+      } else {
+        alert("رمز الإدارة غير صحيح.");
+      }
+    };
+
+    document.getElementById("editFounderBtn").onclick = async () => {
+      if (!isAdmin) return;
+      const res = await openModal("بيانات الجد المؤسس", [
+        { key: "familyTitle", label: "عنوان الشجرة / اسم العائلة", value: state.familyTitle },
+        { key: "name", label: "اسم الجد الكامل", value: state.founder.name },
+        { key: "bio", label: "نبذة مختصرة", value: state.founder.bio || "", multiline: true },
+        { key: "photoUrl", label: "رابط صورة الجد (اختياري)", value: state.founder.photoUrl || "" }
+      ]);
+      if (!res) return;
+      if (res.familyTitle) state.familyTitle = res.familyTitle;
+      if (res.name) state.founder.name = res.name;
+      state.founder.bio = res.bio || "";
+      state.founder.photoUrl = res.photoUrl || "";
+      render(); await pushToFirebase();
+    };
+
+    document.getElementById("addBranchBtn").onclick = async () => {
+      if (!isAdmin) return;
+      const res = await openModal("إضافة فرع جديد", [
+        { key: "name", label: "اسم الفرع الكامل" },
+        { key: "pin", label: "الرمز الخاص بالفرع", value: "4444" }
+      ]);
+      if (!res || !res.name) return;
+      state.branches.push({ id: makeId("b"), name: res.name, pin: res.pin || "4444", members: [] });
+      render(); await pushToFirebase();
+    };
+
+    document.getElementById("masterPinBtn").onclick = async () => {
+      if (!isAdmin) return;
+      const res = await openModal("تغيير رمز الإدارة", [{ key: "pin", label: "الرمز الجديد", value: state.masterPin }]);
+      if (!res || !res.pin) return;
+      state.masterPin = res.pin;
+      await pushToFirebase();
+      alert("تم تحديث رمز الإدارة.");
+    };
+
+    document.getElementById("syncBtn").onclick = () => fetchFromFirebase(false);
+    document.getElementById("searchInput").oninput = render;
+
+    document.getElementById("exportBtn").onclick = () => {
+      if (!isAdmin) return;
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "family-tree-admin-backup.json";
+      a.click();
+    };
+
+    const importFile = document.getElementById("importFile");
+    document.getElementById("importBtn").onclick = () => { if (isAdmin) importFile.click(); };
+    importFile.onchange = async (e) => {
+      if (!isAdmin) return;
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      try {
+        state = normalizeState(JSON.parse(await file.text()));
+        render(); await pushToFirebase();
+        alert("تم الاستيراد والمزامنة.");
+      } catch { alert("تعذر قراءة الملف."); }
+      finally { importFile.value = ""; }
+    };
+
+    render();
+    fetchFromFirebase(false);
+    setInterval(() => fetchFromFirebase(true), POLL_MS);
+  </script>
+</body>
+</html>
