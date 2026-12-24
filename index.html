@@ -244,5 +244,22 @@
 
     render();
   </script>
+<script>
+  const FIREBASE_TREE_URL = "https://family-a49ef-default-rtdb.asia-southeast1.firebasedatabase.app/familyTree.json";
+
+  async function loadFamilyCloud() {
+    const res = await fetch(FIREBASE_TREE_URL);
+    if (!res.ok) return null;
+    return await res.json();
+  }
+
+  async function saveFamilyCloud(treeData) {
+    await fetch(FIREBASE_TREE_URL, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(treeData || {})
+    });
+  }
+</script>
 </body>
 </html>
