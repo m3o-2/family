@@ -473,10 +473,12 @@
       document.getElementById("treeHeading").textContent = state.familyTitle;
       document.getElementById("treeSubtitle").textContent = state.subtitle;
       document.getElementById("founderName").textContent = state.founder.name;
+
       const founderMeta = [
-        state.founder.birthDate ? `الميلاد: ${state.founder.birthDate}` : "",
-        state.founder.birthPlace ? `المكان: ${state.founder.birthPlace}` : ""
+        state.founder.birthDate ? `تاريخ الميلاد: ${state.founder.birthDate}` : "",
+        state.founder.birthPlace ? `مكان الميلاد: ${state.founder.birthPlace}` : ""
       ].filter(Boolean).join(" • ");
+
       document.getElementById("founderBio").innerHTML =
         `${esc(state.founder.bio || "سجل العائلة وامتداد الفروع.")}${founderMeta ? `<br><span style="color:var(--forest);font-weight:700">${esc(founderMeta)}</span>` : ""}`;
 
@@ -524,7 +526,7 @@
         top.innerHTML = `
           <div>
             <h3 class="branch-title">${esc(branch.name)}</h3>
-            <div class="branch-sub">${(branch.members || []).length} أفراد${branch.birthDate ? ` • ${esc(branch.birthDate)}` : ""}${branch.birthPlace ? ` • ${esc(branch.birthPlace)}` : ""}${isAdmin ? ` • الرمز: ${esc(branch.pin)}` : ""}</div>
+            <div class="branch-sub">${(branch.members || []).length} أفراد${branch.birthDate ? ` • تاريخ الميلاد: ${esc(branch.birthDate)}` : ""}${branch.birthPlace ? ` • مكان الميلاد: ${esc(branch.birthPlace)}` : ""}${isAdmin ? ` • الرمز: ${esc(branch.pin)}` : ""}</div>
           </div>
           <span class="lock-badge ${isOpen ? "open" : ""}">${isAdmin ? "إدارة" : (isOpen ? "فرعك مفتوح" : "مقفل برمز")}</span>
         `;
@@ -622,11 +624,13 @@
 
             const head = document.createElement("div");
             head.className = "member-head";
+
             const mMeta = [
               m.note || "",
-              m.birthDate ? `الميلاد: ${m.birthDate}` : "",
-              m.birthPlace ? `المكان: ${m.birthPlace}` : ""
+              m.birthDate ? `تاريخ الميلاد: ${m.birthDate}` : "",
+              m.birthPlace ? `مكان الميلاد: ${m.birthPlace}` : ""
             ].filter(Boolean).join(" • ");
+
             head.innerHTML = `<div><div class="member-name">${esc(m.name)}</div>${mMeta ? `<div class="member-note">${esc(mMeta)}</div>` : ""}</div>`;
 
             if (isOpen) {
