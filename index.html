@@ -15,7 +15,7 @@
     input { background:#0f172a; color:var(--text); }
     button { background:var(--accent); color:#0f172a; font-weight:700; cursor:pointer; }
     button.secondary { background:#334155; color:var(--text); }
-    .status { font-size:0.82rem; color:var(--muted); margin-bottom:12px; }
+    .status { font-size:0.82rem; color:var(--muted); margin-bottom:12px; word-break:break-word; }
     .branches { display:grid; gap:12px; }
     .branch { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:12px; }
     .branch-head { display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px; }
@@ -51,153 +51,17 @@
       ]
     };
 
-    let treeData = JSON.parse(localStorage.getItem(LOCAL_KEY) || "null") || DEFAULT_DATA;
-
-    function setStatus(msg) {
-      document.getElementById("syncStatus").textContent = msg;
+    function toArray(val) {
+      if (Array.isArray(val)) return val.filter(Boolean);
+      if (val && typeof val === "object") return Object.values(val).filter(Boolean);
+      return [];
     }
 
-    async function loadFamilyCloud() {
-      const res = await fetch(FIREBASE_TREE_URL + "?t=" + Date.now());
-      if (!res.ok) throw new Error("HTTP " + res.status);
-      return await res.json();
-    }
+    function sanitizeTree(input) {
+      const baseBranches = toArray(input && input.branches);
+      const sourceBranches = baseBranches.length ? baseBranches : DEFAULT_DATA.branches;
 
-    async function saveFamilyCloud(data) {
-      const res = await fetch(FIREBASE_TREE_URL, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(data)
-      });
-      if (!res.ok) throw new Error("HTTP " + res.status);
-    }
-
-    function normalizeCloudData(cloud) {
-      if (!cloud || typeof cloud !== "object") return null;
-      if (Array.isArray(cloud.branches)) return cloud;
-      // تحويل أي بيانات قديمة مثل member_1 إلى بنية الفروع تلقائياً
-      const members = Object.entries(cloud)
-        .filter(([k]) => k !== "branches")
-        .map(([k, v], i) => ({
-          id: k,
-          name: (v && v.name) ? v.name : `عضو ${i + 1}`,
-          children: Array.isArray(v && v.children) ? v.children : []
-        }));
-      return {
-        branches: [
-          { id: "b1", name: "فرع العايد", members },
-          { id: "b2", name: "فرع 2", members: [] },
-          { id: "b3", name: "فرع 3", members: [] }
-        ]
-      };
-    }
-
-    async function persist() {
-      localStorage.setItem(LOCAL_KEY, JSON.stringify(treeData));
-      render();
-      try {
-        setStatus("جاري الحفظ في Firebase...");
-        await saveFamilyCloud(treeData);
-        setStatus("تم الحفظ والمزامنة مع Firebase بنجاح.");
-      } catch (e) {
-        setStatus("تم الحفظ محلياً فقط (تعذر الوصول لـ Firebase: " + e.message + ")");
-      }
-    }
-
-    function addMember(branchId) {
-      const name = prompt("اكتب اسم الفرد الجديد:");
-      if (!name || !name.trim()) return;
-      const branch = treeData.branches.find(b => b.id === branchId);
-      if (!branch) return;
-      branch.members.push({ id: "m_" + Date.now(), name: name.trim(), children: [] });
-      persist();
-    }
-
-    function addChild(branchId, memberId) {
-      const child = prompt("اكتب اسم الابن/الابنة:");
-      if (!child || !child.trim()) return;
-      const branch = treeData.branches.find(b => b.id === branchId);
-      const member = branch && branch.members.find(m => m.id === memberId);
-      if (!member) return;
-      member.children.push(child.trim());
-      persist();
-    }
-
-    function exportData() {
-      const blob = new Blob([JSON.stringify(treeData, null, 2)], { type: "application/json" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = "family-tree-backup.json";
-      a.click();
-      URL.revokeObjectURL(url);
-    }
-
-    function render() {
-      const q = (document.getElementById("searchInput").value || "").trim().toLowerCase();
-      const container = document.getElementById("branchesContainer");
-      let memberCount = 0;
-      let childCount = 0;
-
-      container.innerHTML = treeData.branches.map(branch => {
-        const filteredMembers = branch.members.filter(m => {
-          if (!q) return true;
-          const inName = (m.name || "").toLowerCase().includes(q);
-          const inChildren = (m.children || []).some(c => c.toLowerCase().includes(q));
-          return inName || inChildren;
-        });
-
-        branch.members.forEach(m => {
-          memberCount += 1;
-          childCount += (m.children || []).length;
-        });
-
-        return `
-          <section class="branch">
-            <div class="branch-head">
-              <strong>${branch.name}</strong>
-              <button onclick="addMember('${branch.id}')">+ فرد</button>
-            </div>
-            ${filteredMembers.map(m => `
-              <div class="member">
-                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
-                  <span>${m.name}</span>
-                  <button class="secondary" onclick="addChild('${branch.id}', '${m.id}')">+ أبناؤه</button>
-                </div>
-                ${(m.children && m.children.length)
-                  ? `<div class="children">${m.children.map(c => "• " + c).join("<br>")}</div>`
-                  : ""}
-              </div>
-            `).join("") || `<div style="color:var(--muted);font-size:0.88rem;">لا يوجد أفراد بعد</div>`}
-          </section>
-        `;
-      }).join("");
-
-      document.getElementById("stats").textContent =
-        `الفروع: ${treeData.branches.length} | الأفراد: ${memberCount} | الأحفاد: ${childCount}`;
-    }
-
-    async function syncNow() {
-      try {
-        setStatus("جاري سحب أحدث نسخة من Firebase...");
-        const cloud = await loadFamilyCloud();
-        const normalized = normalizeCloudData(cloud);
-        if (normalized) {
-          treeData = normalized;
-          localStorage.setItem(LOCAL_KEY, JSON.stringify(treeData));
-          render();
-          setStatus("تمت المزامنة مع Firebase.");
-        } else {
-          await saveFamilyCloud(treeData);
-          setStatus("تم رفع النسخة الأولية إلى Firebase.");
-        }
-      } catch (e) {
-        setStatus("تعذر المزامنة (تحقق من Rules في Firebase): " + e.message);
-      }
-    }
-
-    render();
-    syncNow();
-  </script>
-</body>
-</html>
+      const branches = sourceBranches.map((b, idx) => {
+        const branchObj = (b && typeof b === "object") ? b : {};
+        const rawMembers = toArray(branchObj.members);
+        const members = rawMembers.map((
